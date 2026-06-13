@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Manage Users</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+
+    <nav class="navbar navbar-dark bg-dark shadow-sm mb-4">
+        <div class="container">
+            <span class="navbar-brand mb-0 h1">Управління користувачами</span>
+            <div>
+                <a href="{{ url_for('main.dashboard') }}" class="btn btn-outline-light btn-sm me-2">Повернутися до статистики</a>
+                <a href="{{ url_for('main.logout') }}" class="btn btn-outline-danger btn-sm">Вийти</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ category }} alert-dismissible fade show shadow-sm">
+                        {{ message }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        <div class="row">
+            <div class="col-md-4 mb-4">
+                <div class="card shadow-sm">
+                    <div class="card-header bg-primary text-white">
+                        <h5 class="mb-0">Додати нового користувача</h5>
+                    </div>
+                    <div class="card-body">
+                        <form action="{{ url_for('main.add_user') }}" method="POST">
+                            <div class="mb-3">
+                                <label class="form-label text-muted small">Юзернейм</label>
+                                <input type="text" name="username" class="form-control" required autocomplete="off">
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label text-muted small">Пароль</label>
+                                <input type="password" name="password" class="form-control" required>
+                            </div>
+                            <div class="mb-4">
+                                <label class="form-label text-muted small">Роль</label>
+                                <select name="role" class="form-select">
+                                    <option value="manager">Менеджер (Тільки перегляд)</option>
+                                    <option value="admin">Адміністратор</option>
+                                </select>
+                            </div>
+                            <button type="submit" class="btn btn-primary w-100">Додати користувача</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-8">
+                <div class="card shadow-sm">
+                    <div class="card-body p-0">
+                        <table class="table table-hover mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Юзернейм</th>
+                                    <th>Роль</th>
+                                    <th class="text-end">Дії</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for user in users %}
+                                <tr>
+                                    <td class="align-middle">{{ user.id }}</td>
+                                    <td class="align-middle fw-bold">{{ user.username }}</td>
+                                    <td class="align-middle">
+                                        {% if user.role == 'admin' %}
+                                            <span class="badge bg-danger">Адміністратор</span>
+                                        {% else %}
+                                            <span class="badge bg-secondary">Менеджер</span>
+                                        {% endif %}
+                                    </td>
+                                    <td class="text-end">
+                                        {% if user.id != current_user.id %}
+                                        <form action="{{ url_for('main.delete_user', user_id=user.id) }}" method="POST" class="d-inline">
+                                            <button type="submit" class="btn btn-outline-danger btn-sm" onclick="return confirm('Ви впевнені, що хочете видалити користувача?');">Видалити</button>
+                                        </form>
+                                        {% else %}
+                                        <button class="btn btn-outline-secondary btn-sm" disabled>Активний</button>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Analytics Dashboard</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="bg-light">
+
+    <nav class="navbar navbar-dark bg-dark shadow-sm mb-4">
+        <div class="container">
+            <span class="navbar-brand mb-0 h1">Статистика відвідувань</span>
+            <div>
+                {% if current_user.role == 'admin' %}
+                    <a href="{{ url_for('main.manage_users') }}" class="btn btn-outline-info btn-sm me-2">Manage Users</a>
+                {% endif %}
+                <a href="{{ url_for('main.logout') }}" class="btn btn-outline-light btn-sm">Вихід</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div class="card shadow-sm mb-4">
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-3">
+                        <label class="form-label text-muted small">Локація</label>
+                        <select id="locationFilter" class="form-select shadow-none">
+                            <option value="all">Всі Локації</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label text-muted small">Камера</label>
+                        <select id="cameraFilter" class="form-select shadow-none">
+                            <option value="all">Всі камери</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label text-muted small">Зона</label>
+                        <select id="zoneFilter" class="form-select shadow-none">
+                            <option value="all">Всі зони</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label text-muted small">Часовий проміжок</label>
+                        <select id="timeframeFilter" class="form-select shadow-none">
+                            <option value="hour">Година</option>
+                            <option value="day" selected>День</option>
+                            <option value="month">Місяць</option>
+                            <option value="year">Рік</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card shadow-sm mb-5">
+            <div class="card-body">
+                <canvas id="visitorChart" height="100"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let visitorChartInstance = null;
+        let globalHierarchy = {};
+
+        async function loadFilters() {
+            const response = await fetch('/api/filters');
+            const data = await response.json();
+
+            globalHierarchy = data.hierarchy;
+
+            const locSelect = document.getElementById('locationFilter');
+            Object.keys(globalHierarchy).forEach(loc => {
+                locSelect.add(new Option(loc, loc));
+            });
+
+            const zoneSelect = document.getElementById('zoneFilter');
+            data.zones.forEach(zone => {
+                zoneSelect.add(new Option(zone, zone));
+            });
+
+            updateCameraDropdown();
+        }
+
+        function updateCameraDropdown() {
+            const selectedLoc = document.getElementById('locationFilter').value;
+            const camSelect = document.getElementById('cameraFilter');
+
+            camSelect.innerHTML = '<option value="all">All Cameras</option>';
+
+            let availableCameras = [];
+            if (selectedLoc === 'all') {
+                Object.values(globalHierarchy).forEach(cams => {
+                    availableCameras.push(...cams);
+                });
+            } else {
+                availableCameras = globalHierarchy[selectedLoc] || [];
+            }
+
+            [...new Set(availableCameras)].forEach(cam => {
+                camSelect.add(new Option(cam, cam));
+            });
+        }
+
+        async function updateChart() {
+            const location = document.getElementById('locationFilter').value;
+            const camera = document.getElementById('cameraFilter').value;
+            const zone = document.getElementById('zoneFilter').value;
+            const timeframe = document.getElementById('timeframeFilter').value;
+
+            const url = `/api/stats?location=${location}&camera=${camera}&zone=${zone}&timeframe=${timeframe}`;
+            const response = await fetch(url);
+            const data = await response.json();
+
+            const ctx = document.getElementById('visitorChart').getContext('2d');
+
+            if (visitorChartInstance) {
+                visitorChartInstance.destroy();
+            }
+
+            visitorChartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: data.labels,
+                    datasets: [{
+                        label: 'Peak Visitors',
+                        data: data.counts,
+                        borderColor: '#0d6efd',
+                        backgroundColor: 'rgba(13, 110, 253, 0.1)',
+                        borderWidth: 2,
+                        fill: true,
+                        tension: 0.3,
+                        pointRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    scales: {
+                        y: { beginAtZero: true, suggestedMax: 10 }
+                    }
+                }
+            });
+        }
+
+        document.getElementById('locationFilter').addEventListener('change', () => {
+            updateCameraDropdown();
+            updateChart(); // Refresh chart when location changes
+        });
+        document.getElementById('cameraFilter').addEventListener('change', updateChart);
+        document.getElementById('zoneFilter').addEventListener('change', updateChart);
+        document.getElementById('timeframeFilter').addEventListener('change', updateChart);
+
+        loadFilters().then(updateChart);
+    </script>
+</body>
+</html>
